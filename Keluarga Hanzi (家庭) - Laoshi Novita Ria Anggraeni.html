@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Permainan Menulis Hanzi: Keluarga</title>
+    <!-- Tailwind CSS untuk Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Hanzi Writer Library untuk logika penulisan -->
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+    <!-- Canvas Confetti untuk efek kemenangan -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Font Awesome untuk Icon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Noto+Serif+SC:wght@700&display=swap');
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #fdf6e3; /* Warna krem hangat */
+            overflow-x: hidden;
+        }
+
+        .hanzi-font {
+            font-family: 'Noto Serif SC', serif;
+        }
+
+        /* Latar belakang kotak latihan menulis Mandarin (Tian Zi Ge) */
+        .tian-zi-ge {
+            background-color: white;
+            background-image: 
+                linear-gradient(#fca5a5 2px, transparent 2px),
+                linear-gradient(90deg, #fca5a5 2px, transparent 2px),
+                linear-gradient(rgba(252, 165, 165, 0.3) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(252, 165, 165, 0.3) 1px, transparent 1px),
+                linear-gradient(to bottom right, transparent calc(50% - 1px), rgba(252, 165, 165, 0.3) calc(50% - 1px), rgba(252, 165, 165, 0.3) calc(50% + 1px), transparent calc(50% + 1px)),
+                linear-gradient(to top right, transparent calc(50% - 1px), rgba(252, 165, 165, 0.3) calc(50% - 1px), rgba(252, 165, 165, 0.3) calc(50% + 1px), transparent calc(50% + 1px));
+            background-size: 100% 100%, 100% 100%, 50% 50%, 50% 50%, 100% 100%, 100% 100%;
+            background-position: -1px -1px;
+            border: 4px solid #ef4444; /* Merah khas ornamen China */
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            position: relative;
+            touch-action: none; /* Mencegah scrolling saat menggambar di HP */
+        }
+
+        .screen {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .screen.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        /* Animasi Pop */
+        @keyframes pop {
+            0% { transform: scale(0.9); opacity: 0; }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* Animasi goyang saat salah */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            75% { transform: translateX(-10px); }
+        }
+        .shake-error {
+            animation: shake 0.4s ease-in-out;
+            border-color: #ef4444 !important;
+            background-color: #fee2e2 !important;
+        }
+
+        /* Tambahan Visual Sukses (Overlay Popup) */
+        .success-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: 6rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s ease-out;
+            z-index: 10;
+            text-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .success-overlay.show {
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(239, 68, 68, 0.4);
+        }
+        .btn-primary:active {
+            transform: translateY(1px);
+        }
+
+        #feedback-message {
+            min-height: 24px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-center items-center text-gray-800 p-4">
+
+    <!-- Screen 1: Beranda -->
+    <div id="start-screen" class="screen active flex-col items-center max-w-md w-full text-center">
+        <div class="mb-8 animate-pop">
+            <div class="text-6xl text-red-500 mb-4 hanzi-font">家</div>
+            <h1 class="text-4xl font-extrabold text-red-600 mb-2">Keluarga Hanzi</h1>
+            <p class="text-lg text-gray-600 mb-6">Belajar menulis karakter anggota keluarga dengan urutan goresan yang benar!</p>
+            
+            <div class="bg-white p-6 rounded-2xl shadow-lg border-2 border-red-100 text-left mb-8">
+                <h3 class="font-bold text-gray-700 mb-3"><i class="fas fa-info-circle text-blue-500 mr-2"></i>Cara Bermain:</h3>
+                <ul class="list-disc list-inside text-gray-600 space-y-2">
+                    <li>Tulis karakter di dalam kotak bergaris.</li>
+                    <li>Ikuti urutan goresan yang benar.</li>
+                    <li>Jika salah, akan muncul petunjuk berwarna biru.</li>
+                    <li>Selesaikan semua kata untuk melihat skormu!</li>
+                </ul>
+            </div>
+
+            <button onclick="startGame()" class="btn-primary w-full text-xl py-4 rounded-full font-bold shadow-lg flex items-center justify-center gap-2">
+                <i class="fas fa-play"></i> Mulai Bermain
+            </button>
+        </div>
+    </div>
+
+    <!-- Screen 2: Permainan -->
+    <div id="game-screen" class="screen flex-col items-center max-w-md w-full">
+        
+        <!-- Header: Progress & Info -->
+        <div class="w-full bg-white rounded-2xl shadow-sm p-4 mb-6 border border-gray-100 flex items-center justify-between">
+            <div class="text-gray-500 font-bold">
+                Kata <span id="current-word-index" class="text-red-500 text-xl">1</span> / <span id="total-words">7</span>
+            </div>
+            <div class="flex gap-1 text-yellow-400 text-sm">
+                <i class="fas fa-star"></i>
+                <span id="score-display" class="text-gray-600 font-bold">0</span> Poin
+            </div>
+        </div>
+
+        <!-- Kartu Kata -->
+        <div class="text-center mb-6 w-full animate-pop" id="word-card">
+            <div id="icon-display" class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center text-4xl mb-3 shadow-md mx-auto border-4 border-white transition-transform duration-300 transform hover:scale-110">👨‍👩‍👧‍👦</div>
+            <h2 id="meaning-display" class="text-3xl font-extrabold text-gray-800 mb-1">Keluarga</h2>
+            <div class="flex items-center justify-center gap-3">
+                <div id="pinyin-display" class="text-xl text-red-500 font-semibold tracking-widest">jiā</div>
+                <button onclick="playWordAudio()" class="text-gray-400 hover:text-blue-500 transition-colors bg-gray-100 hover:bg-blue-100 rounded-full w-8 h-8 flex items-center justify-center shadow-sm" title="Dengarkan pelafalan">
+                    <i class="fas fa-volume-up"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Area Menggambar -->
+        <div class="relative mb-6 flex flex-col items-center">
+            <div id="character-target" class="tian-zi-ge w-[280px] h-[280px] sm:w-[320px] sm:h-[320px]"></div>
+            
+            <!-- Efek Popup Sukses -->
+            <div id="success-emoji" class="success-overlay">✨🎉✨</div>
+            
+            <!-- Pesan Umpan Balik -->
+            <div id="feedback-message" class="text-center mt-4 text-sm font-bold text-red-500 transition-opacity duration-300 opacity-0">
+                Goresan salah, coba ikuti petunjuk biru!
+            </div>
+        </div>
+
+        <!-- Kontrol -->
+        <div class="flex gap-4 w-full px-4">
+            <button onclick="showHint()" class="flex-1 bg-blue-100 text-blue-700 py-3 rounded-xl font-bold hover:bg-blue-200 transition">
+                <i class="fas fa-lightbulb mr-2"></i> Petunjuk
+            </button>
+            <button onclick="resetCharacter()" class="flex-1 bg-gray-100 text-gray-700 py-3 rounded-xl font-bold hover:bg-gray-200 transition">
+                <i class="fas fa-eraser mr-2"></i> Ulang
+            </button>
+        </div>
+    </div>
+
+    <!-- Screen 3: Hasil -->
+    <div id="result-screen" class="screen flex-col items-center max-w-md w-full text-center">
+        <div class="bg-white p-8 rounded-3xl shadow-xl border-t-8 border-red-500 w-full animate-pop relative overflow-hidden">
+            <div class="text-6xl mb-4">🏆</div>
+            <h2 class="text-3xl font-extrabold text-gray-800 mb-2">Luar Biasa!</h2>
+            <p class="text-gray-600 mb-6">Kamu telah menyelesaikan latihan menulis.</p>
+            
+            <div class="bg-yellow-50 rounded-2xl p-6 mb-8 border border-yellow-200">
+                <div class="text-sm text-yellow-600 font-bold uppercase tracking-wider mb-1">Total Poin Ketepatan</div>
+                <div class="text-5xl font-extrabold text-yellow-500 mb-2" id="final-score">0</div>
+                <div id="accuracy-message" class="text-gray-600 text-sm font-semibold">Tingkat akurasi: Sempurna!</div>
+            </div>
+
+            <button onclick="backToStart()" class="btn-primary w-full text-lg py-4 rounded-full font-bold shadow-lg">
+                <i class="fas fa-home mr-2"></i> Kembali ke Beranda
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Data Kosakata Tema Keluarga
+        const vocabList = [
+            { char: '家', pinyin: 'jiā', meaning: 'Keluarga / Rumah', icon: '👨‍👩‍👧‍👦' },
+            { char: '爸', pinyin: 'bà', meaning: 'Ayah', icon: '👨' },
+            { char: '妈', pinyin: 'mā', meaning: 'Ibu', icon: '👩' },
+            { char: '哥', pinyin: 'gē', meaning: 'Kakak Laki-laki', icon: '👦' },
+            { char: '姐', pinyin: 'jiě', meaning: 'Kakak Perempuan', icon: '👧' },
+            { char: '弟', pinyin: 'dì', meaning: 'Adik Laki-laki', icon: '👶' },
+            { char: '妹', pinyin: 'mèi', meaning: 'Adik Perempuan', icon: '👧🏻' }
+        ];
+
+        let currentIndex = 0;
+        let writer = null;
+        let totalScore = 0;
+        let currentMistakes = 0;
+        let audioCtx = null;
+
+        // Inisialisasi Audio (Sintesis Suara Bawaan untuk SFX)
+        function playSound(type) {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            if (type === 'success') {
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime); // Nada C5
+                oscillator.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); // Nada E5
+                oscillator.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2); // Nada G5
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.5);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.5);
+            } else if (type === 'error') {
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(150, audioCtx.currentTime); // Nada rendah (salah)
+                gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.3);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.3);
+            }
+        }
+
+        // Efek Confetti Tembakan Meriah (Terus menerus selama 2 detik)
+        function fireMeriamConfetti() {
+            var duration = 2 * 1000;
+            var end = Date.now() + duration;
+            (function frame() {
+                confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#ef4444', '#f59e0b', '#3b82f6', '#10b981'] });
+                confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#ef4444', '#f59e0b', '#3b82f6', '#10b981'] });
+                if (Date.now() < end) requestAnimationFrame(frame);
+            }());
+        }
+
+        // Mendapatkan ukuran kanvas yang responsif
+        function getCanvasSize() {
+            return window.innerWidth < 640 ? 280 : 320;
+        }
+
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function startGame() {
+            // Aktifkan sistem audio saat user berinteraksi
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            currentIndex = 0;
+            totalScore = 0;
+            updateScoreDisplay();
+            document.getElementById('total-words').textContent = vocabList.length;
+            switchScreen('game-screen');
+            loadWord();
+        }
+
+        function loadWord() {
+            const word = vocabList[currentIndex];
+            currentMistakes = 0;
+            
+            // Update UI
+            document.getElementById('current-word-index').textContent = currentIndex + 1;
+            document.getElementById('icon-display').textContent = word.icon;
+            document.getElementById('meaning-display').textContent = word.meaning;
+            document.getElementById('pinyin-display').textContent = word.pinyin;
+            hideFeedback();
+            
+            // Animate card
+            const card = document.getElementById('word-card');
+            card.classList.remove('animate-pop');
+            void card.offsetWidth; // trigger reflow
+            card.classList.add('animate-pop');
+
+            // Mainkan audio otomatis saat kata baru muncul (hanya Mandarin)
+            setTimeout(() => playWordAudio(), 500);
+
+            // Setup Hanzi Writer
+            const targetDiv = document.getElementById('character-target');
+            targetDiv.innerHTML = ''; // Bersihkan kanvas sebelumnya
+            
+            const size = getCanvasSize();
+            
+            writer = HanziWriter.create('character-target', word.char, {
+                width: size,
+                height: size,
+                padding: 15,
+                showCharacter: false,
+                strokeAnimationSpeed: 2,
+                delayBetweenStrokes: 150,
+                strokeColor: '#333333', // Warna hitam pekat untuk goresan
+                highlightColor: '#3b82f6', // Biru untuk petunjuk
+                drawingWidth: 20,
+                drawingColor: '#1f2937',
+                showOutline: true,
+                outlineColor: '#e5e7eb', // Abu-abu sangat tipis untuk outline
+            });
+
+            startQuiz();
+        }
+
+        function startQuiz() {
+            writer.quiz({
+                onMistake: function(strokeData) {
+                    currentMistakes++;
+                    showFeedback("Oops, goresannya kurang tepat atau salah urutan.");
+                    
+                    // Mainkan suara peringatan (salah)
+                    playSound('error');
+
+                    // Efek visual salah pada target
+                    const target = document.getElementById('character-target');
+                    target.classList.add('shake-error');
+                    setTimeout(() => target.classList.remove('shake-error'), 400);
+                },
+                onCorrectStroke: function(strokeData) {
+                    hideFeedback();
+                },
+                onComplete: function(summaryData) {
+                    handleWordComplete(summaryData);
+                }
+            });
+        }
+
+        function handleWordComplete(summaryData) {
+            // Hitung poin (Maks 100 per kata, dikurangi 10 per kesalahan)
+            let pointsEarned = Math.max(10, 100 - (currentMistakes * 15));
+            totalScore += pointsEarned;
+            updateScoreDisplay();
+
+            // Animasi berhasil menulis karakter
+            writer.animateCharacter();
+            
+            // Perayaan Meriah (Suara, Meriam Confetti, Emoji Besar)
+            playSound('success');
+            fireMeriamConfetti();
+            
+            const successEmoji = document.getElementById('success-emoji');
+            successEmoji.classList.add('show');
+            setTimeout(() => successEmoji.classList.remove('show'), 2000);
+
+            showFeedback("Hebat! Karakter selesai.", "text-green-500");
+
+            // Mainkan audio Mandarin beserta artinya
+            playWordAudio(true);
+
+            // Lanjut ke kata berikutnya setelah jeda
+            setTimeout(() => {
+                currentIndex++;
+                if (currentIndex < vocabList.length) {
+                    loadWord();
+                } else {
+                    showResultScreen();
+                }
+            }, 2500);
+        }
+
+        function playWordAudio(includeMeaning = false) {
+            if (!window.speechSynthesis) return; // Pastikan browser mendukung fitur suara
+
+            const word = vocabList[currentIndex];
+            window.speechSynthesis.cancel(); // Hentikan audio sebelumnya jika ada
+
+            // Audio Bahasa Mandarin
+            const utteranceZh = new SpeechSynthesisUtterance(word.char);
+            utteranceZh.lang = 'zh-CN';
+            utteranceZh.rate = 0.8; // Diperlambat sedikit agar lebih jelas bagi pemula
+
+            // Jika includeMeaning bernilai true, mainkan arti bahasa Indonesianya setelah Mandarin selesai
+            if (includeMeaning) {
+                utteranceZh.onend = () => {
+                    const utteranceId = new SpeechSynthesisUtterance(word.meaning);
+                    utteranceId.lang = 'id-ID';
+                    utteranceId.rate = 1.0;
+                    window.speechSynthesis.speak(utteranceId);
+                };
+            }
+
+            window.speechSynthesis.speak(utteranceZh);
+        }
+
+        function showHint() {
+            if (writer) {
+                // Memberikan petunjuk goresan selanjutnya yang benar
+                writer.quiz({
+                    onMistake: function() {}, 
+                    onComplete: function() {} 
+                });
+                // Animasi petunjuk dari HanziWriter tidak mengekspos fungsi hint tunggal dengan mudah di mode quiz
+                // Sebagai gantinya, kita batalkan kuis, gambar garis outline, dan restart kuis.
+                writer.cancelQuiz();
+                writer.animateStroke(writer._quiz._currentStrokeNum, {
+                    onComplete: function() {
+                        // Hilangkan kembali goresan petunjuk setelah beberapa saat
+                        setTimeout(() => {
+                           writer.hideCharacter();
+                           startQuiz(); 
+                        }, 500);
+                    }
+                });
+            }
+        }
+
+        function resetCharacter() {
+            if (writer) {
+                writer.cancelQuiz();
+                writer.hideCharacter();
+                currentMistakes = 0;
+                hideFeedback();
+                startQuiz();
+            }
+        }
+
+        function showFeedback(msg, colorClass = "text-red-500") {
+            const fb = document.getElementById('feedback-message');
+            fb.textContent = msg;
+            fb.className = `text-center mt-4 text-sm font-bold transition-opacity duration-300 opacity-100 ${colorClass}`;
+        }
+
+        function hideFeedback() {
+            const fb = document.getElementById('feedback-message');
+            fb.classList.remove('opacity-100');
+            fb.classList.add('opacity-0');
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById('score-display').textContent = totalScore;
+        }
+
+        function showResultScreen() {
+            switchScreen('result-screen');
+            document.getElementById('final-score').textContent = totalScore;
+            
+            let maxScore = vocabList.length * 100;
+            let accuracy = (totalScore / maxScore) * 100;
+            let msg = "";
+            
+            if(accuracy >= 90) msg = "Luar biasa! Tulisanmu sangat rapi bak kaligrafer.";
+            else if(accuracy >= 70) msg = "Kerja bagus! Sedikit latihan lagi pasti sempurna.";
+            else msg = "Jangan menyerah! Terus berlatih urutan goresannya ya.";
+            
+            document.getElementById('accuracy-message').textContent = msg;
+
+            // Grand Confetti
+            var duration = 3 * 1000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+            var interval = setInterval(function() {
+                var timeLeft = animationEnd - Date.now();
+                if (timeLeft <= 0) { return clearInterval(interval); }
+                var particleCount = 50 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+
+        function backToStart() {
+            switchScreen('start-screen');
+        }
+
+        function randomInRange(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        // Handle resize window untuk menyesuaikan ukuran canvas
+        window.addEventListener('resize', () => {
+            if(writer && document.getElementById('game-screen').classList.contains('active')) {
+                const targetDiv = document.getElementById('character-target');
+                const size = getCanvasSize();
+                if(targetDiv.clientWidth !== size) {
+                     // Re-load word jika ukuran layar berubah drastis (melewati breakpoint)
+                    loadWord();
+                }
+            }
+        });
+
+    </script>
+</body>
+</html>
